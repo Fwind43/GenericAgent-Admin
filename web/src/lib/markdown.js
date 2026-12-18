@@ -59,6 +59,11 @@ export const extractLocalFilePath = (rawPath = '') => {
 
   if (/^file:\/\//i.test(src)) {
     let stripped = src.replace(/^file:\/\//i, '')
+    // Everything after "#" in a file URL is a fragment (e.g. the "#L62-L66"
+    // line anchors Claude-style output adds to file links), never part of the
+    // path. Strip it before decoding so %23 in an actual filename survives.
+    const hashAt = stripped.indexOf('#')
+    if (hashAt >= 0) stripped = stripped.slice(0, hashAt)
     if (/^\/[a-zA-Z]:[\\/]/.test(stripped)) {
       stripped = stripped.slice(1)
     }
@@ -67,11 +72,12 @@ export const extractLocalFilePath = (rawPath = '') => {
     } catch {
       // ignore malformed URI
     }
-    return stripped
+    return stripped || null
   }
 
   if (isWindowsPath(src) || (src.startsWith('/') && !src.startsWith('//'))) {
-    return src
+    // Bare local paths may also carry a trailing "#L62" / "#L62-L66" anchor.
+    return src.replace(/#L\d+(?:-L?\d+)?$/i, '')
   }
 
   return null
