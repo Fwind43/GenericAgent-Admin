@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { parseBlocks, parseInline, parseTableRows, resolveMarkdownImageUrl, safeUrl } from './markdown.js'
+import { parseBlocks, parseInline, parseTableRows, resolveMarkdownImageUrl, resolveMarkdownLink, extractLocalFilePath, safeUrl } from './markdown.js'
 
 // Collapses an inline tree into a compact string so assertions stay readable.
 const shape = (nodes) => nodes.map((n) => {
@@ -302,4 +302,18 @@ test('empty and whitespace input produce no blocks', () => {
   assert.deepEqual(parseBlocks(''), [])
   assert.deepEqual(parseBlocks('\n\n   \n'), [])
   assert.deepEqual(parseInline(''), [])
+})
+
+test('local file links drop GitHub-style line anchors before opening the file', () => {
+  // Regression: [x](file:///E:/a/b.md#L62-L66) was opened as a literal
+  // filename ending in "#L62-L66", so CreateFile failed.
+  assert.equal(extractLocalFilePath('file:///E:/a/b.md#L62-L66'), 'E:/a/b.md')
+  assert.equal(extractLocalFilePath('file:///E:/a/b.md#L62'), 'E:/a/b.md')
+  assert.equal(extractLocalFilePath('file:///tmp/a%23b.md#L3'), '/tmp/a#b.md')
+  assert.equal(extractLocalFilePath('E:\\a\\b.md#L62-L66'), 'E:\\a\\b.md')
+  assert.equal(extractLocalFilePath('/tmp/a.md#L7'), '/tmp/a.md')
+  // A "#" that is not a line anchor is part of the path.
+  assert.equal(extractLocalFilePath('E:\\a\\c#notes.md'), 'E:\\a\\c#notes.md')
+  assert.equal(resolveMarkdownLink('file:///E:/a/b.md#L62-L66').localPath, 'E:/a/b.md')
+  assert.equal(resolveMarkdownLink('file:///E:/a/b.md#L62-L66').downloadName, 'b.md')
 })
